@@ -5,12 +5,15 @@ class Strata < Formula
   version "0.2.46"
   sha256 "aa9f73125393211ec92d47bcfa2674061e8ffe5555bc99d72d2f08aec8054982"
   license "MIT"
+  revision 1
 
   depends_on arch: :arm64
   depends_on macos: :sequoia
 
   def install
-    libexec.install Dir["*"]
+    libexec.mkpath
+    system "/usr/bin/tar", "-czf", libexec/"python-runtime.tar.gz", "python"
+    libexec.install Dir["*"] - ["python"]
     (bin/"strata").write <<~SH
       #!/bin/sh
       set -eu
@@ -25,6 +28,11 @@ class Strata < Formula
       exec "#{libexec}/bin/strata" "$@"
     SH
     (bin/"strata").chmod 0755
+  end
+
+  def post_install
+    # Restore bundled signed Mach-O files after Homebrew fixes linkage and re-signs keg binaries.
+    system "/usr/bin/tar", "-xzf", libexec/"python-runtime.tar.gz", "-C", libexec
   end
 
   def caveats
@@ -52,5 +60,6 @@ class Strata < Formula
 
   test do
     assert_match "strata", shell_output("#{bin}/strata --help").downcase
+    system libexec/"python/bin/python3", "-I", "-B", "-c", "import numpy; assert (numpy.array([[1.0, 2.0]]) @ numpy.array([[3.0], [4.0]])).item() == 11.0"
   end
 end

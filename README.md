@@ -19,6 +19,7 @@ GitHub Actions checks the official Strata releases daily and updates the formula
 ```sh
 brew update
 brew upgrade strata
+brew test strata
 ```
 
 ### Uninstall and optional cleanup
@@ -36,7 +37,7 @@ brew trust --command jc-tanedo/tap/strata-uninstall
 brew strata-uninstall
 ```
 
-It uninstalls the formula first, then prompts separately about managed settings/runtime data and models. Both prompts default to keeping data. Noninteractive modes and a safe preview:
+It asks separately about managed settings/runtime data and models before uninstalling the formula. Both prompts default to keeping data; if a selected cleanup path is unsafe, the command refuses before uninstalling. Noninteractive modes and a safe preview:
 
 ```sh
 brew strata-uninstall --dry-run
@@ -45,7 +46,7 @@ brew strata-uninstall --purge
 brew strata-uninstall --dry-run --purge
 ```
 
-`--keep-models` deletes only tap-managed settings, runtime state, component cache and install metadata. `--purge` also removes models under `~/.local/share/jc-tanedo-strata/data/models`. Neither mode removes custom external model paths or unrelated files in the data root. Stop any running Strata server first. Review the command and preview destructive cleanup before using `--purge`.
+`--keep-models` deletes only tap-managed settings, runtime state, component cache and install metadata. `--purge` also removes models under `~/.local/share/jc-tanedo-strata/data/models` and `~/.local/share/jc-tanedo-strata/Strata-data/models` (including older Strata model setup paths). Neither mode removes custom external model paths or unrelated files in either data root. Stop any running Strata server first. Review the command and preview destructive cleanup before using `--purge`.
 
 ## Add another formula
 

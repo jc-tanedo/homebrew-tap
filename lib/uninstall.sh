@@ -40,7 +40,7 @@ strata_remove_target() {
 
 strata_cleanup() {
   local mode="prompt" remove_data=0 remove_models=0 dry_run=0 arg base home installed path answer
-  local -a data_paths
+  local -a data_paths model_paths
   for arg in "$@"; do
     case "$arg" in
       --dry-run) dry_run=1 ;;
@@ -78,12 +78,44 @@ HELP
   fi
 
   data_paths=("$base/install" "$base/components" "$base/config/strata" "$base/state/strata" "$base/cache/strata")
-  for path in "${data_paths[@]}" "$base/data/models"; do
+  model_paths=("$base/data/models" "$base/Strata-data/models")
+  for path in "${data_paths[@]}"; do
     if ! strata_path_is_safe "${path%/*}"; then
       echo "Refusing cleanup: a managed path parent is a symlink or unsafe path." >&2
       return 2
     fi
   done
+
+  if [[ "$mode" == "keep-models" ]]; then
+    remove_data=1
+  elif [[ "$mode" == "purge" ]]; then
+    remove_data=1
+    remove_models=1
+  elif [[ "$dry_run" == 1 ]]; then
+    echo "Dry run: default interactive mode would ask about these managed settings/runtime paths:"
+    for path in "${data_paths[@]}"; do echo "  $path"; done
+    echo "Dry run: it would separately ask about downloaded models at:"
+    for path in "${model_paths[@]}"; do echo "  $path"; done
+  elif [[ -t 0 ]]; then
+    echo "Strata tap-managed data root: $base"
+    printf "Remove tap-managed settings/runtime data and cached engine? [y/N] "
+    IFS= read -r answer || answer=""
+    [[ "$answer" == "y" || "$answer" == "Y" ]] && remove_data=1
+    printf "Remove downloaded models at both %s and %s? [y/N] " "${model_paths[0]}" "${model_paths[1]}"
+    IFS= read -r answer || answer=""
+    [[ "$answer" == "y" || "$answer" == "Y" ]] && remove_models=1
+  else
+    echo "No interactive terminal; preserving all Strata data (use --keep-models or --purge)."
+  fi
+
+  if [[ "$remove_models" == 1 && "$dry_run" == 0 ]]; then
+    for path in "${model_paths[@]}"; do
+      if ! strata_path_is_safe "${path%/*}"; then
+        echo "Refusing model cleanup: a model path parent is a symlink or unsafe path." >&2
+        return 1
+      fi
+    done
+  fi
 
   if [[ "$dry_run" == 0 ]]; then
     installed=$(brew list --formula --full-name) || {
@@ -102,27 +134,6 @@ HELP
     echo "Dry run: would uninstall Homebrew formula jc-tanedo/tap/strata if installed."
   fi
 
-  if [[ "$mode" == "keep-models" ]]; then
-    remove_data=1
-  elif [[ "$mode" == "purge" ]]; then
-    remove_data=1
-    remove_models=1
-  elif [[ "$dry_run" == 1 ]]; then
-    echo "Dry run: default interactive mode would ask about these managed settings/runtime paths:"
-    for path in "${data_paths[@]}"; do echo "  $path"; done
-    echo "Dry run: it would separately ask about downloaded models at $base/data/models"
-  elif [[ -t 0 ]]; then
-    echo "Strata tap-managed data root: $base"
-    printf "Remove tap-managed settings/runtime data and cached engine? [y/N] "
-    IFS= read -r answer || answer=""
-    [[ "$answer" == "y" || "$answer" == "Y" ]] && remove_data=1
-    printf "Remove downloaded models in %s/data/models? [y/N] " "$base"
-    IFS= read -r answer || answer=""
-    [[ "$answer" == "y" || "$answer" == "Y" ]] && remove_models=1
-  else
-    echo "No interactive terminal; preserving all Strata data (use --keep-models or --purge)."
-  fi
-
   if [[ "$remove_data" == 1 ]]; then
     for path in "${data_paths[@]}"; do
       strata_remove_target "$path" "$dry_run" "${path#"$base"/}" || return 1
@@ -131,7 +142,9 @@ HELP
     echo "Keeping tap-managed settings/runtime data."
   fi
   if [[ "$remove_models" == 1 ]]; then
-    strata_remove_target "$base/data/models" "$dry_run" "downloaded models" || return 1
+    for path in "${model_paths[@]}"; do
+      strata_remove_target "$path" "$dry_run" "downloaded models at ${path#"$base"/}" || return 1
+    done
   else
     echo "Keeping downloaded models and custom external model locations."
   fi

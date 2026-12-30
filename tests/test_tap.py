@@ -19,6 +19,7 @@ FIXTURE_FORMULA = '''class Strata < Formula
   url "https://github.com/Niko1221/Strata/releases/download/v0.2.46/strata-control-0.1.98-macos-arm64.tar.gz"
   version "0.2.46"
   sha256 "aa9f73125393211ec92d47bcfa2674061e8ffe5555bc99d72d2f08aec8054982"
+  revision 2
 end
 '''
 SPEC = importlib.util.spec_from_file_location("strata_update", UPDATE_PATH)
@@ -49,6 +50,11 @@ class TapTests(unittest.TestCase):
         self.models = self.base / "data" / "models"
         self.models.mkdir(parents=True)
         (self.models / "model.gguf").write_bytes(b"model")
+        self.legacy_models = self.base / "Strata-data" / "models"
+        self.legacy_models.mkdir(parents=True)
+        (self.legacy_models / "legacy.gguf").write_bytes(b"legacy-model")
+        self.legacy_unrelated = self.base / "Strata-data" / "notes.txt"
+        self.legacy_unrelated.write_text("preserve")
         self.install = self.base / "install"
         self.install.mkdir(parents=True)
         (self.install / "keep.json").write_text("settings")
@@ -81,6 +87,14 @@ class TapTests(unittest.TestCase):
         self.assertIn("would remove", result.stdout.lower())
         self.assertIn(str(self.install), result.stdout)
         self.assertIn(str(self.models), result.stdout)
+        self.assertIn(str(self.legacy_models), result.stdout)
+        self.assertFalse(self.calls.exists())
+
+    def test_dry_run_without_flags_lists_both_model_stores(self):
+        result = self.run_cleanup("--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(str(self.models), result.stdout)
+        self.assertIn(str(self.legacy_models), result.stdout)
         self.assertFalse(self.calls.exists())
 
     def test_keep_models_removes_managed_app_data_only(self):
@@ -90,6 +104,7 @@ class TapTests(unittest.TestCase):
         self.assertFalse(self.strata_config.exists())
         self.assertTrue(self.config_note.exists())
         self.assertTrue(self.models.joinpath("model.gguf").exists())
+        self.assertTrue(self.legacy_models.joinpath("legacy.gguf").exists())
         self.assertTrue(self.cached_model.exists())
         self.assertTrue(self.other.exists())
 
@@ -98,6 +113,8 @@ class TapTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse(self.install.exists())
         self.assertFalse(self.models.exists())
+        self.assertFalse(self.legacy_models.exists())
+        self.assertTrue(self.legacy_unrelated.exists())
         self.assertFalse((self.base / "components").exists())
         self.assertTrue(self.config_note.exists())
         self.assertTrue(self.cached_model.exists())
@@ -141,6 +158,30 @@ class TapTests(unittest.TestCase):
         self.assertIn("already uninstalled", result.stdout)
         self.assertNotIn("uninstall --formula", self.calls.read_text())
         self.assertFalse(self.models.exists())
+        self.assertFalse(self.legacy_models.exists())
+        self.assertTrue(self.legacy_unrelated.exists())
+
+    def test_keep_models_ignores_symlinked_model_parent(self):
+        outside = self.tmp_root / "external-models"
+        legacy_root = self.base / "Strata-data"
+        legacy_root.rename(outside)
+        marker = outside / "models" / "legacy.gguf"
+        legacy_root.symlink_to(outside, target_is_directory=True)
+        result = self.run_cleanup("--keep-models")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(marker.exists())
+
+    def test_purge_refuses_symlinked_legacy_model_parent(self):
+        outside = self.tmp_root / "external-models"
+        legacy_root = self.base / "Strata-data"
+        legacy_root.rename(outside)
+        marker = outside / "models" / "legacy.gguf"
+        legacy_root.symlink_to(outside, target_is_directory=True)
+        result = self.run_cleanup("--purge")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertTrue(marker.exists())
+        self.assertTrue(self.install.exists())
+        self.assertFalse(self.calls.exists())
 
     def test_unknown_or_conflicting_args_fail_before_uninstall(self):
         for args in (("--wat",), ("--purge", "--keep-models")):
@@ -162,6 +203,7 @@ class TapTests(unittest.TestCase):
         self.assertIn('version "0.2.47"', rendered)
         self.assertIn('strata-control-0.1.99-macos-arm64.tar.gz', rendered)
         self.assertIn(digest, rendered)
+        self.assertNotIn("revision", rendered)
 
     def test_updater_rejects_bad_hash_missing_asset_and_downgrade(self):
         old = FIXTURE_FORMULA
@@ -198,6 +240,7 @@ class TapTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(self.models.joinpath("model.gguf").exists())
         self.assertTrue(self.install.joinpath("keep.json").exists())
+        self.assertTrue(self.legacy_models.joinpath("legacy.gguf").exists())
         self.assertIn("No interactive terminal", result.stdout)
 
     def test_interactive_answers_control_each_cleanup_group(self):
@@ -237,6 +280,7 @@ class TapTests(unittest.TestCase):
             self.assertEqual(os.waitstatus_to_exitcode(status), 0, bytes(output).decode(errors="replace"))
             self.assertFalse(self.install.exists())
             self.assertTrue(self.models.joinpath("model.gguf").exists())
+            self.assertTrue(self.legacy_models.joinpath("legacy.gguf").exists())
         finally:
             if status is None:
                 try:

@@ -73,6 +73,8 @@ def render_formula(current: str, release: dict, fetch_bytes=fetch) -> str:
         raise ValueError("Downloaded release asset does not match GitHub's SHA-256 digest")
 
     current = replace_once(r'^  version "[^"]+"$', f'  version "{version}"', current, "version")
+    if version_tuple(version) > version_tuple(old_version):
+        current = re.sub(r'^  revision \d+\n', "", current, count=1, flags=re.MULTILINE)
     current = replace_once(r'^  url "[^"]+"$', f'  url "{url}"', current, "url")
     current = replace_once(r'^  sha256 "[0-9a-fA-F]{64}"$', f'  sha256 "{expected}"', current, "SHA-256")
     return current
