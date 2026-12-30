@@ -14,7 +14,7 @@ env:
 
 jobs:
   tests:
-    runs-on: macos-15
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -27,6 +27,13 @@ jobs:
           bash -n cmd/brew-strata-uninstall
           bash -n lib/uninstall.sh
           bash -n scripts/smoke.sh
+      - name: Formula syntax
+        run: ruby -c Formula/strata.rb
+
+  macos-smoke:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
       - name: Link local tap checkout
         run: |
           tap_dir="$(brew --repository)/Library/Taps/jc-tanedo/homebrew-tap"

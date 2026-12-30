@@ -272,6 +272,11 @@ class TapTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(marker.exists())
 
+    def test_formula_declares_minimum_macos_as_symbol(self):
+        formula = (ROOT / "Formula" / "strata.rb").read_text()
+        constraints = [line.strip() for line in formula.splitlines() if line.strip().startswith("depends_on macos:")]
+        self.assertEqual(constraints, ["depends_on macos: :sequoia"])
+
     def test_formula_post_install_caveat_documents_cleanup(self):
         formula = (ROOT / "Formula" / "strata.rb").read_text()
         for command in ("brew strata-uninstall", "--dry-run", "--keep-models", "--purge"):
