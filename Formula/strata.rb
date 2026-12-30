@@ -30,9 +30,9 @@ class Strata < Formula
     (bin/"strata").chmod 0755
   end
 
-  def post_install
+  post_install_steps do
     # Restore bundled signed Mach-O files after Homebrew fixes linkage and re-signs keg binaries.
-    system "/usr/bin/tar", "-xzf", libexec/"python-runtime.tar.gz", "-C", libexec
+    run "/usr/bin/tar", args: ["-xzf", "{{libexec}}/python-runtime.tar.gz", "-C", "{{libexec}}"]
   end
 
   def caveats

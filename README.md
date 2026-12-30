@@ -19,7 +19,18 @@ GitHub Actions checks the official Strata releases daily and updates the formula
 ```sh
 brew update
 brew upgrade strata
-brew test strata
+```
+
+The upgrade restores Strata's signed bundled Python runtime after Homebrew repairs binary linkage. You do not need `brew test` for routine upgrades; it turns on Homebrew developer mode and may install test-only Ruby gems. To check the native NumPy runtime without invoking `brew test`:
+
+```sh
+"$(brew --prefix strata)/libexec/python/bin/python3" -I -B -c 'import numpy; print(numpy.__version__)'
+```
+
+If you already ran `brew test` and Homebrew enabled developer mode automatically, turn it off when you are done:
+
+```sh
+brew developer off
 ```
 
 ### Uninstall and optional cleanup
