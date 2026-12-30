@@ -3,9 +3,12 @@ import importlib.util
 import json
 import os
 import pty
+import select
+import signal
 from pathlib import Path
 import subprocess
 import tempfile
+import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -198,28 +201,52 @@ class TapTests(unittest.TestCase):
         self.assertIn("No interactive terminal", result.stdout)
 
     def test_interactive_answers_control_each_cleanup_group(self):
-        master, slave = pty.openpty()
+        pid, master = pty.fork()
+        if pid == 0:
+            os.execve(str(COMMAND), [str(COMMAND)], self.env)
+
+        output = bytearray()
+        status = None
+
+        def read_until(needle):
+            deadline = time.monotonic() + 5
+            while needle not in output:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0 or not select.select([master], [], [], remaining)[0]:
+                    self.fail(f"Timed out waiting for prompt {needle!r}: {bytes(output)!r}")
+                output.extend(os.read(master, 4096))
+
         try:
-            process = subprocess.Popen([str(COMMAND)], stdin=slave, stdout=slave, stderr=slave, env=self.env)
-            os.close(slave)
-            os.write(master, b"y\nn\n")
-            process.wait(timeout=5)
-            chunks = []
-            while True:
-                try:
-                    chunk = os.read(master, 4096)
-                except OSError:
+            read_until(b"Remove tap-managed settings/runtime data")
+            os.write(master, b"y\n")
+            read_until(b"Remove downloaded models")
+            os.write(master, b"n\n")
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline:
+                waited, child_status = os.waitpid(pid, os.WNOHANG)
+                if waited:
+                    status = child_status
                     break
-                if not chunk:
-                    break
-                chunks.append(chunk)
-            output = b"".join(chunks).decode(errors="replace")
-            self.assertEqual(process.returncode, 0, output)
+                if select.select([master], [], [], 0.1)[0]:
+                    try:
+                        output.extend(os.read(master, 4096))
+                    except OSError:
+                        pass
+            else:
+                self.fail("Interactive cleanup process did not exit")
+            self.assertEqual(os.waitstatus_to_exitcode(status), 0, bytes(output).decode(errors="replace"))
             self.assertFalse(self.install.exists())
             self.assertTrue(self.models.joinpath("model.gguf").exists())
-            self.assertIn("Remove tap-managed settings/runtime data", output)
-            self.assertIn("Remove downloaded models", output)
         finally:
+            if status is None:
+                try:
+                    os.kill(pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+                try:
+                    os.waitpid(pid, 0)
+                except ChildProcessError:
+                    pass
             os.close(master)
 
     def test_cleanup_refuses_symlinked_data_parent(self):
