@@ -1,0 +1,12 @@
+#!/bin/bash
+set -u
+
+command_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+# Homebrew checks this tap command into its own cache; resolve the sibling helper.
+helper="$command_dir/../lib/uninstall.sh"
+if [[ ! -r "$helper" ]]; then
+  echo "Cannot find Strata cleanup helper: $helper" >&2
+  exit 1
+fi
+. "$helper"
+strata_cleanup "$@"

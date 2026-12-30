@@ -1,0 +1,46 @@
+name: Update Strata formula
+
+on:
+  schedule:
+    - cron: '23 8 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  HOMEBREW_NO_AUTO_UPDATE: '1'
+
+jobs:
+  update:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Test updater and cleanup safety
+        run: python3 -B -m unittest discover -s tests -v
+      - name: Verify and apply upstream release update
+        run: python3 -B scripts/update.py
+      - name: Check formula syntax and run macOS smoke tests
+        run: |
+          ruby -c Formula/strata.rb
+          git diff --check
+          tap_dir="$(brew --repository)/Library/Taps/jc-tanedo/homebrew-tap"
+          mkdir -p "$(dirname "$tap_dir")"
+          test ! -e "$tap_dir" && test ! -L "$tap_dir"
+          ln -s "$GITHUB_WORKSPACE" "$tap_dir"
+          brew tap jc-tanedo/tap
+          bash scripts/smoke.sh
+      - name: Commit verified update
+        run: |
+          if git diff --quiet -- Formula/strata.rb; then
+            echo 'Formula is already current.'
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add Formula/strata.rb
+          git commit -m "Update Strata formula"
+          git push

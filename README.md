@@ -1,0 +1,52 @@
+# Homebrew Tap
+
+Reusable Homebrew tap for Strata and future tools, maintained by [jc-tanedo](https://github.com/jc-tanedo).
+
+## Strata on Apple Silicon
+
+```sh
+brew tap jc-tanedo/tap
+brew install strata
+strata launch
+```
+
+The formula installs Strata's standalone macOS ARM64 CLI; Strata fetches the matching Metal engine and model separately when launched. The CLI defaults its own data to `~/.local/share/jc-tanedo-strata`, keeping this tap's uninstall cleanup separate from other Strata installations. `STRATA_DATA_DIR`, `STRATA_INSTALL_DIR`, `STRATA_COMPONENTS_DIR` and XDG path variables can still override the defaults. Explicit/custom model locations are not removed by the cleanup command.
+
+### Updates
+
+GitHub Actions checks the official Strata releases daily and updates the formula only after verifying the exact release asset against GitHub's SHA-256 digest. To update locally:
+
+```sh
+brew update
+brew upgrade strata
+```
+
+### Uninstall and optional cleanup
+
+Standard Homebrew uninstall preserves all Strata data:
+
+```sh
+brew uninstall strata
+```
+
+For guided cleanup, run the tap's external command (trust it if Homebrew asks):
+
+```sh
+brew trust --command jc-tanedo/tap/strata-uninstall
+brew strata-uninstall
+```
+
+It uninstalls the formula first, then prompts separately about managed settings/runtime data and models. Both prompts default to keeping data. Noninteractive modes and a safe preview:
+
+```sh
+brew strata-uninstall --dry-run
+brew strata-uninstall --keep-models
+brew strata-uninstall --purge
+brew strata-uninstall --dry-run --purge
+```
+
+`--keep-models` deletes only tap-managed settings, runtime state, component cache and install metadata. `--purge` also removes models under `~/.local/share/jc-tanedo-strata/data/models`. Neither mode removes custom external model paths or unrelated files in the data root. Stop any running Strata server first. Review the command and preview destructive cleanup before using `--purge`.
+
+## Add another formula
+
+Add a formula under `Formula/`, document its lifecycle here, and extend tests in `tests/`. Keep release automation scoped to the formula whose upstream release is being tracked.
