@@ -1,11 +1,10 @@
 class Strata < Formula
   desc "Local inference server, TUI monitor and clients for Strata models"
   homepage "https://github.com/Niko1221/Strata"
-  url "https://github.com/Niko1221/Strata/releases/download/v0.2.46/strata-control-0.1.98-macos-arm64.tar.gz"
-  version "0.2.46"
-  sha256 "aa9f73125393211ec92d47bcfa2674061e8ffe5555bc99d72d2f08aec8054982"
+  url "https://github.com/Niko1221/Strata/releases/download/v0.2.49/strata-control-0.1.101-macos-arm64.tar.gz"
+  version "0.2.49"
+  sha256 "efa757873ffe74193f5f0fc79f09aca0bf2bccf784f04663d33c92049c8755ce"
   license "MIT"
-  revision 1
 
   depends_on arch: :arm64
   depends_on macos: :sequoia
