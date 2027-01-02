@@ -14,14 +14,21 @@ The formula installs Strata's standalone macOS ARM64 CLI; Strata fetches the mat
 
 ### Updates
 
-GitHub Actions checks the official Strata releases daily and updates the formula only after verifying the exact release asset against GitHub's SHA-256 digest. To update locally:
+GitHub Actions checks the official Strata releases daily on Ubuntu. It runs the updater/safety tests, verifies the release asset against GitHub's SHA-256 digest and checks formula syntax before publishing an update. After a changed formula is pushed, it separately dispatches the Apple Silicon smoke test on `macos-26`; the update does not wait for hosted Mac capacity. To update locally:
 
 ```sh
 brew update
 brew upgrade strata
 ```
 
-The upgrade restores Strata's signed bundled Python runtime after Homebrew repairs binary linkage. You do not need `brew test` for routine upgrades; it turns on Homebrew developer mode and may install test-only Ruby gems. To check the native NumPy runtime without invoking `brew test`:
+The upgrade restores Strata's signed bundled Python runtime after Homebrew repairs binary linkage. Apple Silicon install/NumPy verification runs separately on `macos-26` after each formula update. If the smoke-test dispatch needs a retry, target the exact published commit:
+
+```sh
+git fetch origin main
+gh workflow run test.yml --ref main -R jc-tanedo/homebrew-tap -f test_sha="$(git rev-parse origin/main)"
+```
+
+You do not need `brew test` for routine upgrades; it turns on Homebrew developer mode and may install test-only Ruby gems. To check the native NumPy runtime without invoking `brew test`:
 
 ```sh
 "$(brew --prefix strata)/libexec/python/bin/python3" -I -B -c 'import numpy; print(numpy.__version__)'

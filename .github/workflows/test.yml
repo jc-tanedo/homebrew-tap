@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      test_sha:
+        description: Published commit to test (defaults to the workflow commit)
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -17,6 +22,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.test_sha || github.sha }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.x'
@@ -31,9 +38,11 @@ jobs:
         run: ruby -c Formula/strata.rb
 
   macos-smoke:
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.test_sha || github.sha }}
       - name: Link local tap checkout
         run: |
           tap_dir="$(brew --repository)/Library/Taps/jc-tanedo/homebrew-tap"
