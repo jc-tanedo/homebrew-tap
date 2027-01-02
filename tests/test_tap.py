@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 import time
 import unittest
+from unittest.mock import MagicMock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 COMMAND = ROOT / "cmd" / "brew-strata-uninstall"
@@ -28,6 +29,19 @@ SPEC.loader.exec_module(updater)
 
 
 class TapTests(unittest.TestCase):
+    def test_release_metadata_uses_token_only_for_github_api(self):
+        response = MagicMock()
+        response.read.return_value = b"ok"
+        with patch.object(updater.urllib.request, "urlopen", return_value=response) as urlopen:
+            with patch.dict(os.environ, {"GH_TOKEN": "test-token"}):
+                updater.fetch(updater.RELEASE_API)
+                api_request = urlopen.call_args.args[0]
+                self.assertEqual(api_request.unredirected_hdrs.get("Authorization"), "Bearer test-token")
+
+                updater.fetch("https://github.com/Niko1221/Strata/releases/download/v0.2.47/file.tar.gz")
+                asset_request = urlopen.call_args.args[0]
+                self.assertNotIn("Authorization", asset_request.unredirected_hdrs)
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.tmp_root = Path(self.tmp.name).resolve()

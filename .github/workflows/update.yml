@@ -26,6 +26,8 @@ jobs:
       - name: Test updater and cleanup safety
         run: python3 -B -m unittest discover -s tests -v
       - name: Verify and apply upstream release update
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python3 -B scripts/update.py
       - name: Check formula syntax and diff
         run: |

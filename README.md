@@ -25,10 +25,10 @@ The upgrade restores Strata's signed bundled Python runtime after Homebrew repai
 
 ```sh
 git fetch origin main
-gh workflow run test.yml --ref main -R jc-tanedo/homebrew-tap -f test_sha="$(git rev-parse origin/main)"
+gh workflow run test.yml --ref main -R jc-tanedo/homebrew-tap -f test_sha="PUBLISHED_COMMIT_SHA"
 ```
 
-You do not need `brew test` for routine upgrades; it turns on Homebrew developer mode and may install test-only Ruby gems. To check the native NumPy runtime without invoking `brew test`:
+Replace `PUBLISHED_COMMIT_SHA` with the full SHA for the formula commit you want tested. You do not need `brew test` for routine upgrades; it turns on Homebrew developer mode and may install test-only Ruby gems. To check the native NumPy runtime without invoking `brew test`:
 
 ```sh
 "$(brew --prefix strata)/libexec/python/bin/python3" -I -B -c 'import numpy; print(numpy.__version__)'
